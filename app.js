@@ -5,7 +5,13 @@ const icons = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   back: '<path d="m14 6-6 6 6 6"/>',
   pin: '<path d="m15 3 6 6-3 1-2 4v3l-2 2-9-9 2-2h3l4-2zM9 15l-6 6"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>'
+  trash: '<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  download: '<path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  upload: '<path d="M12 15V3m0 0 4 4m-4-4L8 7M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
 };
 document.querySelectorAll('[data-icon]').forEach((element) => {
   element.innerHTML = [
@@ -76,9 +82,24 @@ try {
 } catch {
   $('save').textContent = 'Não foi possível ler as notas salvas';
 }
+if (!Array.isArray(notes)) notes = [];
+
+// Migração: notas antigas ganham created e deletedAt quando ausentes.
+let migrated = false;
+notes = notes.filter((note) => note && typeof note.id === 'string');
+for (const note of notes) {
+  if (typeof note.created !== 'number') { note.created = note.updated || Date.now(); migrated = true; }
+  if (!('deletedAt' in note)) { note.deletedAt = null; migrated = true; }
+  if (typeof note.pinned !== 'boolean') { note.pinned = false; migrated = true; }
+  if (typeof note.title !== 'string') { note.title = ''; migrated = true; }
+  if (typeof note.body !== 'string') { note.body = ''; migrated = true; }
+}
 
 let selected;
-const current = () => notes.find(note => note.id === selected);
+let query = '';
+const activeNotes = () => notes.filter((note) => !note.deletedAt);
+const trashedNotes = () => notes.filter((note) => note.deletedAt);
+const current = () => notes.find((note) => note.id === selected);
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
 const longDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
 
@@ -90,14 +111,33 @@ function save() {
     $('save').textContent = 'Falha ao salvar neste navegador';
   }
 }
+if (migrated) save();
+
+// Mensagem temporária no indicador de salvamento (ex.: "Copiado!").
+let statusTimer;
+function flashStatus(message) {
+  $('save').textContent = message;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { $('save').textContent = 'Salvo neste navegador'; }, 2000);
+}
+
+function saveDebounced() {
+  clearTimeout(saveDebounced.timer);
+  saveDebounced.timer = setTimeout(save, 300);
+}
 
 function renderList() {
-  const ordered = [...notes].sort((a, b) => b.updated - a.updated);
+  const needle = query.trim().toLowerCase();
+  const ordered = activeNotes()
+    .filter((note) => !needle
+      || note.title.toLowerCase().includes(needle)
+      || note.body.toLowerCase().includes(needle))
+    .sort((a, b) => b.updated - a.updated);
   const list = $('list');
   list.replaceChildren();
 
   for (const pinned of [true, false]) {
-    const group = ordered.filter(note => note.pinned === pinned);
+    const group = ordered.filter((note) => note.pinned === pinned);
     if (!group.length) continue;
     const heading = document.createElement('h2');
     heading.textContent = pinned ? 'Fixadas' : 'Recentes';
@@ -121,15 +161,116 @@ function renderList() {
   if (!ordered.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-list';
-    empty.textContent = 'Crie sua primeira nota.';
+    empty.textContent = needle ? 'Nenhuma nota encontrada.' : 'Crie sua primeira nota.';
     list.append(empty);
   }
+
+  const trashed = trashedNotes().length;
+  $('trash-count').textContent = trashed ? `Lixeira (${trashed})` : 'Lixeira';
+}
+
+function renderTrash() {
+  const list = $('trash-list');
+  list.replaceChildren();
+  const trashed = trashedNotes().sort((a, b) => b.deletedAt - a.deletedAt);
+
+  for (const note of trashed) {
+    const row = document.createElement('div');
+    row.className = 'trash-row';
+    const info = document.createElement('div');
+    info.className = 'trash-info';
+    const title = document.createElement('strong');
+    title.textContent = note.title.trim() || 'Sem título';
+    const excerpt = document.createElement('span');
+    const preview = note.body.trim().replace(/\s+/g, ' ') || 'Nota vazia';
+    excerpt.textContent = shortDate.format(note.deletedAt) + ' · ' + preview;
+    info.append(title, excerpt);
+    const actions = document.createElement('div');
+    actions.className = 'trash-actions';
+
+    const restore = document.createElement('button');
+    restore.className = 'icon';
+    restore.type = 'button';
+    restore.title = 'Restaurar nota';
+    restore.setAttribute('aria-label', 'Restaurar nota: ' + (note.title.trim() || 'Sem título'));
+    restore.dataset.icon = 'restore';
+    restore.innerHTML = trashIcon('restore');
+    restore.onclick = () => {
+      note.deletedAt = null;
+      save();
+      renderTrash();
+      renderList();
+      flashStatus('Nota restaurada');
+    };
+
+    const destroy = document.createElement('button');
+    destroy.className = 'icon';
+    destroy.type = 'button';
+    destroy.title = 'Excluir para sempre';
+    destroy.setAttribute('aria-label', 'Excluir para sempre: ' + (note.title.trim() || 'Sem título'));
+    destroy.dataset.icon = 'trash';
+    destroy.innerHTML = trashIcon('trash');
+    destroy.onclick = () => askDestructive(
+      'Excluir para sempre?',
+      'A nota "' + (note.title.trim() || 'Sem título') + '" será apagada para sempre.',
+      () => {
+        notes = notes.filter((item) => item.id !== note.id);
+        save();
+        renderTrash();
+        renderList();
+      },
+    );
+
+    actions.append(restore, destroy);
+    row.append(info, actions);
+    list.append(row);
+  }
+
+  if (!trashed.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-list';
+    empty.textContent = 'A lixeira está vazia.';
+    list.append(empty);
+  }
+
+  $('empty-trash').disabled = !trashed.length;
+  const count = trashed.length;
+  $('trash-count').textContent = count ? `Lixeira (${count})` : 'Lixeira';
+}
+
+// Ícones dos botões da lixeira (criados via JS, fora do innerHTML inicial).
+function trashIcon(name) {
+  return [
+    '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"',
+    ' stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">',
+    icons[name],
+    '</svg>',
+  ].join('');
+}
+
+function openTrash() {
+  $('trash-view').hidden = false;
+  document.querySelector('.notes-view').hidden = true;
+  $('app').classList.add('trash');
+  renderTrash();
+  $('trash-back').focus();
+}
+
+function closeTrash() {
+  $('trash-view').hidden = true;
+  document.querySelector('.notes-view').hidden = false;
+  $('app').classList.remove('trash');
+  renderList();
+  $('trash-open').focus();
 }
 
 function metadata(note) {
   const words = note.body.trim().split(/\s+/).filter(Boolean).length;
+  const chars = note.body.length + note.title.length;
   $('date').textContent = longDate.format(note.updated);
-  $('footer').textContent = words + (words === 1 ? ' palavra' : ' palavras');
+  $('counts').textContent = words + (words === 1 ? ' palavra' : ' palavras')
+    + ' · ' + chars + (chars === 1 ? ' caractere' : ' caracteres');
+  $('created').textContent = 'Criada em ' + longDate.format(note.created);
   const label = note.pinned ? 'Desafixar nota' : 'Fixar nota';
   $('pin').title = label;
   $('pin').setAttribute('aria-label', label);
@@ -138,7 +279,7 @@ function metadata(note) {
 
 function renderEditor() {
   const note = current();
-  for (const id of ['toolbar', 'editor', 'footer']) {
+  for (const id of ['toolbar', 'tools', 'editor', 'footer']) {
     $(id).hidden = !note;
   }
   $('blank').hidden = !!note;
@@ -159,7 +300,8 @@ function openNote(id) {
 
 $('new').onclick = () => {
   const id = globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
-  notes.push({ id, title: '', body: '', pinned: false, updated: Date.now() });
+  const now = Date.now();
+  notes.push({ id, title: '', body: '', pinned: false, created: now, updated: now, deletedAt: null });
   save();
   openNote(id);
   $('title').focus();
@@ -170,17 +312,65 @@ $('back').onclick = () => {
   ($('list').querySelector('[aria-current=true]') ?? $('new')).focus();
 };
 
+// Busca instantânea na lista (título + corpo).
+$('search').oninput = () => {
+  query = $('search').value;
+  renderList();
+};
+
+$('trash-open').onclick = openTrash;
+$('trash-back').onclick = closeTrash;
+
+$('empty-trash').onclick = () => {
+  const count = trashedNotes().length;
+  if (!count) return;
+  askDestructive(
+    'Esvaziar lixeira?',
+    count + (count === 1 ? ' nota será apagada' : ' notas serão apagadas') + ' para sempre.',
+    () => {
+      notes = activeNotes();
+      save();
+      renderTrash();
+      renderList();
+      flashStatus('Lixeira esvaziada');
+    },
+  );
+};
+
+// Diálogo genérico de exclusão definitiva (um item ou a lixeira inteira).
+let destructiveAction = null;
+function askDestructive(title, text, action) {
+  $('destructive-title').textContent = title;
+  $('destructive-text').textContent = text;
+  destructiveAction = action;
+  $('confirm-destructive').returnValue = '';
+  $('confirm-destructive').showModal();
+}
+$('confirm-destructive').onclose = () => {
+  if ($('confirm-destructive').returnValue !== 'delete' || !destructiveAction) return;
+  const action = destructiveAction;
+  destructiveAction = null;
+  action();
+};
+
+function renderListDebounced() {
+  clearTimeout(renderListDebounced.timer);
+  renderListDebounced.timer = setTimeout(renderList, 300);
+}
+
 for (const field of ['title', 'body']) {
   $(field).oninput = () => {
     const note = current();
     if (!note) return;
     note[field] = $(field).value;
     note.updated = Date.now();
-    save();
     metadata(note);
-    renderList();
+    saveDebounced();
+    renderListDebounced();
   };
+  $(field).onblur = () => { save(); renderList(); };
 }
+window.addEventListener('pagehide', save);
 
 $('pin').onclick = () => {
   const note = current();
@@ -197,8 +387,11 @@ $('remove').onclick = () => {
 
 $('confirm').onclose = () => {
   if ($('confirm').returnValue !== 'delete') return;
-  notes = notes.filter(note => note.id !== selected);
-  selected = [...notes].sort(
+  const note = current();
+  if (!note) return;
+  // Excluir move para a lixeira (não apaga direto).
+  note.deletedAt = Date.now();
+  selected = activeNotes().sort(
     (a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated,
   )[0]?.id;
   save();
@@ -206,7 +399,167 @@ $('confirm').onclose = () => {
   renderList();
   renderEditor();
   ($('list').querySelector('[aria-current=true]') ?? $('new')).focus();
+  flashStatus('Nota movida para a lixeira');
 };
+
+$('duplicate').onclick = () => {
+  const note = current();
+  if (!note) return;
+  const id = globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
+  const now = Date.now();
+  const copy = {
+    id,
+    title: note.title ? note.title + ' (cópia)' : 'Cópia',
+    body: note.body,
+    pinned: false,
+    created: now,
+    updated: now,
+    deletedAt: null,
+  };
+  notes.push(copy);
+  save();
+  openNote(id);
+  $('title').focus();
+  flashStatus('Nota duplicada');
+};
+
+function noteText(note) {
+  return (note.title ? note.title + '\n\n' : '') + note.body;
+}
+
+async function copyText(text, message) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    try { document.execCommand('copy'); } catch { /* clipboard indisponível */ }
+    area.remove();
+  }
+  flashStatus(message);
+}
+
+$('copy').onclick = () => {
+  const note = current();
+  if (!note) return;
+  copyText(noteText(note), 'Texto copiado');
+};
+
+$('share').onclick = async () => {
+  const note = current();
+  if (!note) return;
+  const text = noteText(note);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: note.title || 'Caderno', text });
+      return;
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+      // Compartilhamento falhou: cai para copiar o texto.
+    }
+  }
+  copyText(text, 'Texto copiado para compartilhar');
+};
+
+function download(filename, content, type) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function slug(text) {
+  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'nota';
+}
+
+$('export').onclick = () => {
+  const note = current();
+  if (!note) return;
+  download(slug(note.title) + '.txt', noteText(note), 'text/plain;charset=utf-8');
+  flashStatus('Nota exportada (.txt)');
+};
+
+$('export-all').onclick = () => {
+  const backup = {
+    app: 'caderno',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    notes,
+  };
+  download('caderno-backup.json', JSON.stringify(backup, null, 2), 'application/json');
+  flashStatus('Backup exportado (.json)');
+};
+
+$('import-all').onclick = () => $('import-file').click();
+
+$('import-file').onchange = async (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  let parsed;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    flashStatus('Backup inválido: arquivo JSON inválido');
+    return;
+  }
+  // Aceita { notes: [...] } ou um array direto de notas.
+  const incoming = Array.isArray(parsed) ? parsed : parsed?.notes;
+  if (!Array.isArray(incoming)) {
+    flashStatus('Backup inválido: sem lista de notas');
+    return;
+  }
+  const valid = [];
+  for (const item of incoming) {
+    if (!item || typeof item !== 'object') continue;
+    if (typeof item.id !== 'string' || !item.id) continue;
+    if (typeof item.title !== 'string' || typeof item.body !== 'string') continue;
+    if (typeof item.updated !== 'number') continue;
+    valid.push({
+      id: item.id,
+      title: item.title,
+      body: item.body,
+      pinned: item.pinned === true,
+      created: typeof item.created === 'number' ? item.created : item.updated,
+      updated: item.updated,
+      deletedAt: typeof item.deletedAt === 'number' ? item.deletedAt : null,
+    });
+  }
+  if (!valid.length) {
+    flashStatus('Backup inválido: nenhuma nota válida');
+    return;
+  }
+  const existing = new Set(notes.map((note) => note.id));
+  const fresh = valid.filter((note) => !existing.has(note.id));
+  if (!fresh.length) {
+    flashStatus('Backup já importado: nenhuma nota nova');
+    return;
+  }
+  notes.push(...fresh);
+  save();
+  renderList();
+  renderTrash();
+  flashStatus(fresh.length + (fresh.length === 1 ? ' nota importada' : ' notas importadas'));
+};
+
+// PWA: cache offline dos arquivos locais.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // Sem service worker, o app continua funcionando online.
+    });
+  });
+}
 
 renderList();
 renderEditor();
