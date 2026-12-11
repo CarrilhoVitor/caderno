@@ -584,3 +584,154 @@ dialog form {
     transform: scale(.98);
   }
 }
+
+/* Busca, lixeira, ferramentas da nota e rodapé com contadores. */
+
+.side-head input[type="search"] {
+  width: 100%;
+  margin-top: 14px;
+  padding: 12px 14px;
+  font-size: .95rem;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.side-head input[type="search"]::placeholder {
+  color: var(--placeholder);
+}
+
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.link-btn:hover {
+  background: var(--note-hover);
+}
+
+.link-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.trash-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trash-head h1 {
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-hint {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.trash-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.trash-info strong, .trash-info span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trash-info strong {
+  font-size: .94rem;
+}
+
+.trash-info span {
+  margin-top: 5px;
+  font-size: .85rem;
+  color: var(--muted);
+}
+
+.trash-actions {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+
+main.trash .panel, main.trash #new {
+  display: none;
+}
+
+.tools {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 10px 25px;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+}
+
+.tool {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 10px;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--accent);
+  font-size: .85rem;
+  white-space: nowrap;
+}
+
+.tool:hover {
+  background: var(--control-active);
+}
+
+.tool svg {
+  width: 16px;
+  height: 16px;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+@media (max-width: 700px), (max-height: 550px) and (pointer: coarse) {
+  .tools {
+    padding: 8px var(--gutter-right) 8px var(--gutter-left);
+  }
+
+  .trash-info strong {
+    font-size: 1rem;
+  }
+}

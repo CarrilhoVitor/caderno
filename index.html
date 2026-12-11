@@ -5,17 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Seu bloco de notas pessoal, com salvamento automático.">
     <title>Caderno — Bloco de notas</title>
-    <link rel="stylesheet" href="./styles.css?v=5">
-    <script src="./app.js?v=4" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=6">
+    <script src="./app.js?v=5" defer></script>
 
-    <!-- teste de logo -->
-    <link rel="manifest" href="/manifest.json">
-    <link rel="icon" type="image/png" href="/logo.png">
-    <link rel="apple-touch-icon" href="/logo.png">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./logo.png">
+    <link rel="apple-touch-icon" href="./logo.png">
 
     <meta name="theme-color" content="#272A33">
     <meta name="apple-mobile-web-app-title" content="Caderno">
-    <!-- termina aqui -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
 
   </head>
   <body>
@@ -34,8 +34,25 @@
       <section class="notes-view" aria-label="Lista de notas">
         <div class="side-head">
           <h1>Minhas notas</h1>
+          <input id="search" type="search" aria-label="Buscar nas notas" placeholder="Buscar nas notas…" autocomplete="off">
         </div>
         <div id="list" class="list"></div>
+        <div class="list-actions">
+          <button id="trash-open" class="link-btn" type="button" aria-label="Abrir lixeira"><span data-icon="trash"></span><span id="trash-count">Lixeira</span></button>
+          <button id="export-all" class="link-btn" type="button" title="Baixar backup de todas as notas em JSON" aria-label="Exportar backup de todas as notas em JSON"><span data-icon="download"></span>Backup (.json)</button>
+          <button id="import-all" class="link-btn" type="button" title="Importar backup em JSON" aria-label="Importar backup em JSON"><span data-icon="upload"></span>Importar backup</button>
+          <input id="import-file" type="file" accept=".json,application/json" hidden>
+        </div>
+      </section>
+
+      <section id="trash-view" class="notes-view trash-view" aria-label="Lixeira" hidden>
+        <div class="side-head trash-head">
+          <button id="trash-back" class="icon back" type="button" title="Voltar às notas" aria-label="Voltar às notas" data-icon="back"></button>
+          <h1>Lixeira</h1>
+          <button id="empty-trash" class="link-btn danger-link" type="button">Esvaziar lixeira</button>
+        </div>
+        <p class="trash-hint">As notas excluídas ficam aqui até você restaurar ou apagar para sempre.</p>
+        <div id="trash-list" class="list"></div>
       </section>
 
       <section class="panel" aria-label="Editor de notas">
@@ -48,12 +65,19 @@
           </div>
         </div>
 
+        <div id="tools" class="tools" aria-label="Ações da nota">
+          <button id="duplicate" class="tool" type="button" title="Duplicar nota" aria-label="Duplicar nota"><span data-icon="copy"></span>Duplicar</button>
+          <button id="share" class="tool" type="button" title="Compartilhar nota" aria-label="Compartilhar nota"><span data-icon="share"></span>Compartilhar</button>
+          <button id="copy" class="tool" type="button" title="Copiar texto da nota" aria-label="Copiar texto da nota"><span data-icon="copy"></span>Copiar texto</button>
+          <button id="export" class="tool" type="button" title="Exportar nota como arquivo de texto" aria-label="Exportar nota como arquivo de texto"><span data-icon="download"></span>Exportar .txt</button>
+        </div>
+
         <div id="editor" class="editor">
           <input id="title" aria-label="Título da nota" placeholder="Título da nota">
           <textarea id="body" aria-label="Conteúdo da nota" placeholder="Comece a escrever…"></textarea>
         </div>
 
-        <div id="footer" class="footer"></div>
+        <div id="footer" class="footer"><span id="counts"></span><span id="created"></span></div>
         <p id="blank" class="blank" hidden>Escolha uma nota ou clique em Nova nota para escrever.</p>
       </section>
       <button id="new" class="primary" type="button"><span data-icon="plus"></span>Nova nota</button>
@@ -61,10 +85,19 @@
 
     <dialog id="confirm">
       <h2>Excluir nota?</h2>
-      <p>A nota será apagada deste navegador.</p>
+      <p>A nota vai para a lixeira. Você pode restaurá-la depois.</p>
       <form method="dialog">
         <button value="cancel" autofocus>Cancelar</button>
-        <button class="danger" value="delete">Excluir</button>
+        <button class="danger" value="delete">Mover para a lixeira</button>
+      </form>
+    </dialog>
+
+    <dialog id="confirm-destructive">
+      <h2 id="destructive-title">Excluir para sempre?</h2>
+      <p id="destructive-text">Esta ação não pode ser desfeita.</p>
+      <form method="dialog">
+        <button value="cancel" autofocus>Cancelar</button>
+        <button class="danger" value="delete">Excluir para sempre</button>
       </form>
     </dialog>
   </body>

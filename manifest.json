@@ -1,7 +1,7 @@
 {
   "name": "Caderno",
   "short_name": "Caderno",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#272A33",
   "theme_color": "#272A33",
