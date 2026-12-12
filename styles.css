@@ -1109,3 +1109,24 @@ dialog button {
     min-height: 118px;
   }
 }
+
+/* Correção: especificidade dos elementos internos do card. */
+.note .note-top {
+  display: flex;
+}
+
+.note .badge {
+  display: inline-block;
+  width: auto;
+  color: var(--on-accent);
+}
+
+.note .note-preview {
+  display: -webkit-box;
+  white-space: normal;
+}
+
+.note .note-meta {
+  display: block;
+  white-space: normal;
+}
