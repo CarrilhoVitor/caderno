@@ -11,7 +11,8 @@ const icons = {
   share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
   download: '<path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   upload: '<path d="M12 15V3m0 0 4 4m-4-4L8 7M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
-  restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'
+  restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>'
 };
 document.querySelectorAll('[data-icon]').forEach((element) => {
   element.innerHTML = [
@@ -76,10 +77,21 @@ if (viewport) {
 
 const key = 'caderno.notes.v1';
 let notes = [];
+let saveError = false;
 try {
   const saved = localStorage.getItem(key);
-  if (saved) notes = JSON.parse(saved);
+  if (saved) {
+    try {
+      notes = JSON.parse(saved);
+    } catch {
+      // Preserva o dado corrompido antes de qualquer gravação sobrescrevê-lo.
+      try { localStorage.setItem(key + '.corrupt', saved); } catch { /* sem espaço */ }
+      saveError = true;
+      $('save').textContent = 'Notas salvas estavam corrompidas e foram preservadas para resgate';
+    }
+  }
 } catch {
+  saveError = true;
   $('save').textContent = 'Não foi possível ler as notas salvas';
 }
 if (!Array.isArray(notes)) notes = [];
@@ -106,9 +118,11 @@ const longDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(notes));
+    saveError = false;
     $('save').textContent = 'Salvo neste navegador';
   } catch {
-    $('save').textContent = 'Falha ao salvar neste navegador';
+    saveError = true;
+    $('save').textContent = 'Falha ao salvar neste navegador — exporte um backup';
   }
 }
 if (migrated) save();
@@ -116,9 +130,12 @@ if (migrated) save();
 // Mensagem temporária no indicador de salvamento (ex.: "Copiado!").
 let statusTimer;
 function flashStatus(message) {
+  if (saveError) return;
   $('save').textContent = message;
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => { $('save').textContent = 'Salvo neste navegador'; }, 2000);
+  statusTimer = setTimeout(() => {
+    if (!saveError) $('save').textContent = 'Salvo neste navegador';
+  }, 2000);
 }
 
 function saveDebounced() {
@@ -126,12 +143,24 @@ function saveDebounced() {
   saveDebounced.timer = setTimeout(save, 300);
 }
 
+// Busca sem acento: "anotacao" encontra "anotação".
+const fold = (text) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+const backupKey = 'caderno.lastBackup';
+function updateBackupReminder() {
+  let last = 0;
+  try { last = Number(localStorage.getItem(backupKey)) || 0; } catch { /* ignora */ }
+  const week = 7 * 24 * 60 * 60 * 1000;
+  $('backup-reminder').hidden = !activeNotes().length || (last && Date.now() - last < week);
+}
+
 function renderList() {
-  const needle = query.trim().toLowerCase();
+  updateBackupReminder();
+  const needle = fold(query.trim());
   const ordered = activeNotes()
     .filter((note) => !needle
-      || note.title.toLowerCase().includes(needle)
-      || note.body.toLowerCase().includes(needle))
+      || fold(note.title).includes(needle)
+      || fold(note.body).includes(needle))
     .sort((a, b) => b.updated - a.updated);
   const list = $('list');
   list.replaceChildren();
@@ -308,9 +337,25 @@ $('new').onclick = () => {
 };
 
 $('back').onclick = () => {
+  // Nota totalmente vazia e não fixada some sozinha ao voltar.
+  const note = current();
+  if (note && !note.pinned && !note.title.trim() && !note.body.trim()) {
+    notes = notes.filter((item) => item.id !== note.id);
+    selected = undefined;
+    save();
+    renderList();
+    renderEditor();
+  }
   $('app').classList.remove('open');
   ($('list').querySelector('[aria-current=true]') ?? $('new')).focus();
 };
+
+// Enter no título pula direto para o corpo da nota.
+$('title').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter') return;
+  event.preventDefault();
+  $('body').focus();
+});
 
 // Busca instantânea na lista (título + corpo).
 $('search').oninput = () => {
@@ -399,8 +444,27 @@ $('confirm').onclose = () => {
   renderList();
   renderEditor();
   ($('list').querySelector('[aria-current=true]') ?? $('new')).focus();
-  flashStatus('Nota movida para a lixeira');
+  showUndo(note.id);
 };
+
+// Desfazer exclusão por alguns segundos, sem precisar abrir a lixeira.
+let undoTimer;
+function showUndo(noteId) {
+  $('undo').hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => { $('undo').hidden = true; }, 6000);
+  $('undo-delete').onclick = () => {
+    const note = notes.find((item) => item.id === noteId);
+    if (note) {
+      note.deletedAt = null;
+      save();
+      renderList();
+      flashStatus('Nota restaurada');
+    }
+    $('undo').hidden = true;
+    clearTimeout(undoTimer);
+  };
+}
 
 $('duplicate').onclick = () => {
   const note = current();
@@ -497,8 +561,12 @@ $('export-all').onclick = () => {
     notes,
   };
   download('caderno-backup.json', JSON.stringify(backup, null, 2), 'application/json');
+  try { localStorage.setItem(backupKey, String(Date.now())); } catch { /* ignora */ }
+  updateBackupReminder();
   flashStatus('Backup exportado (.json)');
 };
+
+$('backup-now').onclick = () => $('export-all').click();
 
 $('import-all').onclick = () => $('import-file').click();
 
@@ -554,6 +622,13 @@ $('import-file').onchange = async (event) => {
 
 // PWA: cache offline dos arquivos locais.
 if ('serviceWorker' in navigator) {
+  // Nova versão assumiu o controle: recarrega uma única vez para usá-la.
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       // Sem service worker, o app continua funcionando online.

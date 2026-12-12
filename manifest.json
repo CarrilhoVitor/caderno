@@ -1,15 +1,1 @@
-{
-  "name": "Caderno",
-  "short_name": "Caderno",
-  "start_url": "./",
-  "display": "standalone",
-  "background_color": "#272A33",
-  "theme_color": "#272A33",
-  "icons": [
-    {
-      "src": "logo.png",
-      "sizes": "1024x1024",
-      "type": "image/png"
-    }
-  ]
-}
+{"background_color":"#fcfaef","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icon-maskable-512.png","type":"image/png"},{"purpose":"any","sizes":"1024x1024","src":"logo.png","type":"image/png"}],"name":"Caderno","short_name":"Caderno","start_url":"./","theme_color":"#fcfaef"}

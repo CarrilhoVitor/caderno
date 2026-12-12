@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Seu bloco de notas pessoal, com salvamento automático.">
     <title>Caderno — Bloco de notas</title>
-    <link rel="stylesheet" href="./styles.css?v=6">
-    <script src="./app.js?v=5" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=7">
+    <script src="./app.js?v=6" defer></script>
 
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" href="./logo.png">
-    <link rel="apple-touch-icon" href="./logo.png">
+    <link rel="apple-touch-icon" href="./icon-180.png">
 
-    <meta name="theme-color" content="#272A33">
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfaef">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#151515">
     <meta name="apple-mobile-web-app-title" content="Caderno">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -35,6 +36,10 @@
         <div class="side-head">
           <h1>Minhas notas</h1>
           <input id="search" type="search" aria-label="Buscar nas notas" placeholder="Buscar nas notas…" autocomplete="off">
+        </div>
+        <div id="backup-reminder" class="backup-reminder" hidden>
+          <span>Suas notas ficam só neste navegador. Exporte um backup para não perdê-las.</span>
+          <button id="backup-now" class="link-btn" type="button">Exportar backup</button>
         </div>
         <div id="list" class="list"></div>
         <div class="list-actions">
@@ -66,7 +71,7 @@
         </div>
 
         <div id="tools" class="tools" aria-label="Ações da nota">
-          <button id="duplicate" class="tool" type="button" title="Duplicar nota" aria-label="Duplicar nota"><span data-icon="copy"></span>Duplicar</button>
+          <button id="duplicate" class="tool" type="button" title="Duplicar nota" aria-label="Duplicar nota"><span data-icon="layers"></span>Duplicar</button>
           <button id="share" class="tool" type="button" title="Compartilhar nota" aria-label="Compartilhar nota"><span data-icon="share"></span>Compartilhar</button>
           <button id="copy" class="tool" type="button" title="Copiar texto da nota" aria-label="Copiar texto da nota"><span data-icon="copy"></span>Copiar texto</button>
           <button id="export" class="tool" type="button" title="Exportar nota como arquivo de texto" aria-label="Exportar nota como arquivo de texto"><span data-icon="download"></span>Exportar .txt</button>
@@ -82,6 +87,11 @@
       </section>
       <button id="new" class="primary" type="button"><span data-icon="plus"></span>Nova nota</button>
     </main>
+
+    <div id="undo" class="undo" hidden>
+      <span>Nota movida para a lixeira</span>
+      <button id="undo-delete" type="button">Desfazer</button>
+    </div>
 
     <dialog id="confirm">
       <h2>Excluir nota?</h2>
