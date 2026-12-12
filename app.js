@@ -156,8 +156,14 @@ function updateBackupReminder() {
 
 function renderList() {
   updateBackupReminder();
+  const all = activeNotes();
+  const pinnedCount = all.filter((note) => note.pinned).length;
+  $('subtitle').textContent = !all.length
+    ? 'Nenhuma nota ainda'
+    : all.length + (all.length === 1 ? ' nota' : ' notas')
+      + (pinnedCount ? ' · ' + pinnedCount + (pinnedCount === 1 ? ' fixada' : ' fixadas') : '');
   const needle = fold(query.trim());
-  const ordered = activeNotes()
+  const ordered = all
     .filter((note) => !needle
       || fold(note.title).includes(needle)
       || fold(note.body).includes(needle))
@@ -169,19 +175,33 @@ function renderList() {
     const group = ordered.filter((note) => note.pinned === pinned);
     if (!group.length) continue;
     const heading = document.createElement('h2');
-    heading.textContent = pinned ? 'Fixadas' : 'Recentes';
+    heading.textContent = (pinned ? 'Fixadas' : 'Recentes') + ' · ' + group.length;
     list.append(heading);
 
     for (const note of group) {
       const button = document.createElement('button');
       button.className = 'note' + (note.pinned ? ' pinned' : '');
       button.setAttribute('aria-current', note.id === selected);
+      const top = document.createElement('span');
+      top.className = 'note-top';
       const title = document.createElement('strong');
       title.textContent = note.title.trim() || 'Sem título';
+      top.append(title);
+      if (note.pinned) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = 'Fixada';
+        top.append(badge);
+      }
       const excerpt = document.createElement('span');
-      const preview = note.body.trim().replace(/\s+/g, ' ') || 'Nota vazia';
-      excerpt.textContent = shortDate.format(note.updated) + ' · ' + preview;
-      button.append(title, excerpt);
+      excerpt.className = 'note-preview';
+      excerpt.textContent = note.body.trim().replace(/\s+/g, ' ') || 'Nota vazia';
+      const words = note.body.trim().split(/\s+/).filter(Boolean).length;
+      const meta = document.createElement('span');
+      meta.className = 'note-meta';
+      meta.textContent = shortDate.format(note.updated) + ' · '
+        + words + (words === 1 ? ' palavra' : ' palavras');
+      button.append(top, excerpt, meta);
       button.onclick = () => openNote(note.id);
       list.append(button);
     }
@@ -190,7 +210,9 @@ function renderList() {
   if (!ordered.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-list';
-    empty.textContent = needle ? 'Nenhuma nota encontrada.' : 'Crie sua primeira nota.';
+    empty.textContent = needle
+      ? 'Nenhuma nota encontrada para essa busca.'
+      : 'Nenhuma nota ainda. Toque em Nova nota para escrever a primeira.';
     list.append(empty);
   }
 
@@ -362,6 +384,21 @@ $('search').oninput = () => {
   query = $('search').value;
   renderList();
 };
+
+// Atalho "/" foca a busca; Esc limpa e sai dela.
+document.addEventListener('keydown', (event) => {
+  const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName || '');
+  if (event.key === '/' && !typing && !$('app').classList.contains('open')) {
+    event.preventDefault();
+    $('search').focus();
+  }
+  if (event.key === 'Escape' && document.activeElement === $('search')) {
+    $('search').value = '';
+    query = '';
+    renderList();
+    $('search').blur();
+  }
+});
 
 $('trash-open').onclick = openTrash;
 $('trash-back').onclick = closeTrash;
