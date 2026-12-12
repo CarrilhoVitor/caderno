@@ -1184,3 +1184,230 @@ header {
     box-shadow: var(--shadow-soft);
   }
 }
+
+/* Issues #9-#16: etiquetas, ordenação, checklist, swipe e versões. */
+
+.list-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.sort-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+.sort-label select {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.active-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: .88rem;
+  font-weight: 650;
+}
+
+.active-tag[hidden] { display: none; }
+
+.active-tag button {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.note {
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.note:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--note-hover);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 650;
+}
+
+button.tag-chip { cursor: pointer; }
+
+.tag-chip.editable button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.editor {
+  overflow-y: auto;
+}
+
+.editor textarea {
+  min-height: 160px;
+}
+
+.editor-section {
+  padding: 18px 0 22px;
+  border-top: 1px solid var(--line);
+}
+
+.editor-section h2 {
+  margin: 0 0 12px;
+  font-size: .78rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.editor-section input[type="text"],
+#tag-input,
+#checklist-input {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.checklist-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--paper) 72%, var(--canvas));
+}
+
+.checklist-row input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.checklist-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.checklist-row.done span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.checklist-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: .9rem;
+}
+
+.checklist-add {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.checklist-add #checklist-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.checklist-add .link-btn {
+  margin-top: 10px;
+  flex: none;
+  background: var(--paper);
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55dvh;
+  overflow-y: auto;
+  margin: 14px 0;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 72%, var(--canvas));
+}
+
+.history-row > div { flex: 1; min-width: 0; }
+
+.history-row strong, .history-row span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-row span {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: .86rem;
+}

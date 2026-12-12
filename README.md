@@ -13,6 +13,11 @@ Um bloco de notas pessoal, rápido e prático, feito para usar no celular (princ
 - **Backup completo** em `.json`, com importação para restaurar ou migrar de aparelho
 - **Lembrete de backup** quando faz tempo que você não exporta suas notas
 - **Contador** de palavras e caracteres, com data de criação e de última edição
+- **Etiquetas** para organizar e filtrar as notas, e **ordenação** da lista (recentes, antigas, título ou criação)
+- **Checklist** dentro da nota, com progresso no card
+- **Histórico de versões** (últimas 10) para recuperar um texto apagado sem querer
+- **Ações por swipe** nos cards: deslizar para a direita fixa, para a esquerda manda para a lixeira
+- **Cópia automática local** das notas, restaurável pela lista se algo der errado
 - **Tema claro e escuro**, seguindo o sistema ou a sua escolha
 - **Funciona offline** depois da primeira visita, como um app instalável (PWA)
 
@@ -81,17 +86,28 @@ python3 -m http.server 8000 --bind 0.0.0.0
 | `index.html` | Estrutura da página (lista, editor, lixeira e diálogos) |
 | `styles.css` | Visual do app, incluindo tema claro/escuro e layout mobile |
 | `app.js` | Toda a lógica: notas, busca, lixeira, backup, tema e PWA |
+| `helpers.js` | Funções puras compartilhadas (busca sem acento, slug, validação de backup, migração) |
+| `tests.mjs` | Testes automatizados das funções puras |
+| `icon.svg` | Ícone vetorial do app (PWA) |
 | `sw.js` | Service worker que guarda os arquivos para uso offline |
 | `manifest.json` | Configuração de instalação como app (PWA) |
 | `logo.png` | Ícone do app |
 
 ## Onde ficam os dados
 
-As notas são salvas no `localStorage` do navegador, na chave `caderno.notes.v1`. Nada é enviado para servidor nenhum. Por isso:
+As notas são salvas no `localStorage` do navegador, na chave `caderno.notes.v1`. A cada salvamento, uma **cópia automática** é gravada também na chave `caderno.notes.autobackup` (com a data da cópia); se algo der errado, o botão **Restaurar cópia automática** na lista volta as notas para essa cópia, com confirmação antes. Nada é enviado para servidor nenhum e nenhuma conta é necessária. Por isso:
 
 - Cada navegador/aparelho tem suas próprias notas
 - O backup em `.json` é a forma de migrar ou se proteger contra perda
 - Se o dado salvo corromper, o app preserva uma cópia de resgate antes de gravar por cima
+
+## Testes
+
+As funções principais têm testes automatizados, sem instalar nada além do Node:
+
+```bash
+node tests.mjs
+```
 
 ## Tecnologias
 
