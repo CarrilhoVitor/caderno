@@ -1,5 +1,5 @@
 // Caderno — service worker: cache offline dos arquivos locais.
-const CACHE = 'caderno-v2';
+const CACHE = 'caderno-v3';
 const ASSETS = [
   './',
   './index.html',
