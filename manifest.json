@@ -3,9 +3,15 @@
   "short_name": "Caderno",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#fcfaef",
-  "theme_color": "#fcfaef",
+  "background_color": "#e9f0dd",
+  "theme_color": "#e9f0dd",
   "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "logo.png",
       "sizes": "1024x1024",

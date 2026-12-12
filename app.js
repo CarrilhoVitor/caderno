@@ -24,6 +24,7 @@ document.querySelectorAll('[data-icon]').forEach((element) => {
 });
 
 const $ = (id) => document.getElementById(id);
+const { fold, slug, countWords, normalizeTags, migrateNotes, validateBackup, checklistText } = window.CadernoHelpers;
 
 const themeKey = 'caderno.theme';
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -96,28 +97,34 @@ try {
 }
 if (!Array.isArray(notes)) notes = [];
 
-// Migração: notas antigas ganham created e deletedAt quando ausentes.
-let migrated = false;
-notes = notes.filter((note) => note && typeof note.id === 'string');
-for (const note of notes) {
-  if (typeof note.created !== 'number') { note.created = note.updated || Date.now(); migrated = true; }
-  if (!('deletedAt' in note)) { note.deletedAt = null; migrated = true; }
-  if (typeof note.pinned !== 'boolean') { note.pinned = false; migrated = true; }
-  if (typeof note.title !== 'string') { note.title = ''; migrated = true; }
-  if (typeof note.body !== 'string') { note.body = ''; migrated = true; }
-}
+// Migração: notas antigas ganham os campos novos quando ausentes.
+const migration = migrateNotes(notes);
+notes = migration.notes;
+let migrated = migration.changed;
 
 let selected;
 let query = '';
+let activeTag = '';
+let sortMode = 'recent';
+try {
+  const savedSort = localStorage.getItem('caderno.sort');
+  if (['recent', 'oldest', 'title', 'created'].includes(savedSort)) sortMode = savedSort;
+} catch { /* ordenação padrão */ }
+let editSnapshot = null;
 const activeNotes = () => notes.filter((note) => !note.deletedAt);
 const trashedNotes = () => notes.filter((note) => note.deletedAt);
 const current = () => notes.find((note) => note.id === selected);
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'short' });
 const longDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' });
 
+const autobackupKey = 'caderno.notes.autobackup';
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(notes));
+    // Cópia automática local, para recuperar se algo der errado.
+    try {
+      localStorage.setItem(autobackupKey, JSON.stringify({ savedAt: Date.now(), notes }));
+    } catch { /* cópia automática é melhor esforço */ }
     saveError = false;
     $('save').textContent = 'Salvo neste navegador';
   } catch {
@@ -143,9 +150,6 @@ function saveDebounced() {
   saveDebounced.timer = setTimeout(save, 300);
 }
 
-// Busca sem acento: "anotacao" encontra "anotação".
-const fold = (text) => text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
 const backupKey = 'caderno.lastBackup';
 function updateBackupReminder() {
   let last = 0;
@@ -162,12 +166,24 @@ function renderList() {
     ? 'Nenhuma nota ainda'
     : all.length + (all.length === 1 ? ' nota' : ' notas')
       + (pinnedCount ? ' · ' + pinnedCount + (pinnedCount === 1 ? ' fixada' : ' fixadas') : '');
+  $('sort').value = sortMode;
+  $('active-tag').hidden = !activeTag;
+  if (activeTag) $('active-tag-name').textContent = '#' + activeTag;
+  try { $('restore-autobackup').hidden = !localStorage.getItem(autobackupKey); } catch { /* ignora */ }
   const needle = fold(query.trim());
+  const comparators = {
+    recent: (a, b) => b.updated - a.updated,
+    oldest: (a, b) => a.updated - b.updated,
+    title: (a, b) => fold(a.title || 'Sem título').localeCompare(fold(b.title || 'Sem título')),
+    created: (a, b) => b.created - a.created,
+  };
   const ordered = all
+    .filter((note) => !activeTag || note.tags.includes(activeTag))
     .filter((note) => !needle
       || fold(note.title).includes(needle)
-      || fold(note.body).includes(needle))
-    .sort((a, b) => b.updated - a.updated);
+      || fold(note.body).includes(needle)
+      || note.tags.some((tag) => fold(tag).includes(needle)))
+    .sort(comparators[sortMode] || comparators.recent);
   const list = $('list');
   list.replaceChildren();
 
@@ -179,8 +195,11 @@ function renderList() {
     list.append(heading);
 
     for (const note of group) {
-      const button = document.createElement('button');
+      const button = document.createElement('div');
       button.className = 'note' + (note.pinned ? ' pinned' : '');
+      button.setAttribute('role', 'button');
+      button.setAttribute('tabindex', '0');
+      button.setAttribute('aria-label', 'Abrir nota: ' + (note.title.trim() || 'Sem título'));
       button.setAttribute('aria-current', note.id === selected);
       const top = document.createElement('span');
       top.className = 'note-top';
@@ -196,13 +215,43 @@ function renderList() {
       const excerpt = document.createElement('span');
       excerpt.className = 'note-preview';
       excerpt.textContent = note.body.trim().replace(/\s+/g, ' ') || 'Nota vazia';
-      const words = note.body.trim().split(/\s+/).filter(Boolean).length;
+      const words = countWords(note.body);
       const meta = document.createElement('span');
       meta.className = 'note-meta';
       meta.textContent = shortDate.format(note.updated) + ' · '
-        + words + (words === 1 ? ' palavra' : ' palavras');
+        + words + (words === 1 ? ' palavra' : ' palavras')
+        + (note.checklist.length
+          ? ' · ' + note.checklist.filter((item) => item.done).length
+            + ' de ' + note.checklist.length + ' feitos'
+          : '');
       button.append(top, excerpt, meta);
-      button.onclick = () => openNote(note.id);
+      if (note.tags.length) {
+        const chips = document.createElement('span');
+        chips.className = 'tags card-tags';
+        for (const tag of note.tags) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'tag-chip';
+          chip.textContent = '#' + tag;
+          chip.setAttribute('aria-label', 'Filtrar pela etiqueta ' + tag);
+          chip.onclick = (event) => {
+            event.stopPropagation();
+            activeTag = tag;
+            renderList();
+          };
+          chips.append(chip);
+        }
+        button.append(chips);
+      }
+      let suppressClick = false;
+      button.onclick = () => { if (!suppressClick) openNote(note.id); };
+      button.onkeydown = (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openNote(note.id);
+        }
+      };
+      attachSwipe(button, note, () => { suppressClick = true; setTimeout(() => { suppressClick = false; }, 50); });
       list.append(button);
     }
   }
@@ -211,7 +260,7 @@ function renderList() {
     const empty = document.createElement('p');
     empty.className = 'empty-list';
     empty.textContent = needle
-      ? 'Nenhuma nota encontrada para essa busca.'
+      ? 'Nenhuma nota encontrada para essa busca ou etiqueta.'
       : 'Nenhuma nota ainda. Toque em Nova nota para escrever a primeira.';
     list.append(empty);
   }
@@ -316,7 +365,7 @@ function closeTrash() {
 }
 
 function metadata(note) {
-  const words = note.body.trim().split(/\s+/).filter(Boolean).length;
+  const words = countWords(note.body);
   const chars = note.body.length + note.title.length;
   $('date').textContent = longDate.format(note.updated);
   $('counts').textContent = words + (words === 1 ? ' palavra' : ' palavras')
@@ -337,11 +386,15 @@ function renderEditor() {
   if (!note) return;
   $('title').value = note.title;
   $('body').value = note.body;
+  renderTags(note);
+  renderChecklist(note);
   metadata(note);
 }
 
 function openNote(id) {
   selected = id;
+  const note = current();
+  editSnapshot = note ? { id: note.id, title: note.title, body: note.body } : null;
   $('app').dataset.navigated = '';
   $('app').classList.add('open');
   renderEditor();
@@ -352,16 +405,25 @@ function openNote(id) {
 $('new').onclick = () => {
   const id = globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
   const now = Date.now();
-  notes.push({ id, title: '', body: '', pinned: false, created: now, updated: now, deletedAt: null });
+  notes.push({ id, title: '', body: '', pinned: false, created: now, updated: now, deletedAt: null, tags: [], checklist: [], history: [] });
   save();
   openNote(id);
   $('title').focus();
 };
 
 $('back').onclick = () => {
-  // Nota totalmente vazia e não fixada some sozinha ao voltar.
   const note = current();
-  if (note && !note.pinned && !note.title.trim() && !note.body.trim()) {
+  // Histórico: guarda a versão anterior se título/corpo mudaram nesta edição.
+  if (note && editSnapshot && editSnapshot.id === note.id
+    && (editSnapshot.title !== note.title || editSnapshot.body !== note.body)
+    && (editSnapshot.title.trim() || editSnapshot.body.trim())) {
+    note.history.unshift({ title: editSnapshot.title, body: editSnapshot.body, updated: note.updated });
+    note.history = note.history.slice(0, 10);
+    save();
+  }
+  editSnapshot = null;
+  // Nota totalmente vazia e não fixada some sozinha ao voltar.
+  if (note && !note.pinned && !note.title.trim() && !note.body.trim() && !note.checklist.length) {
     notes = notes.filter((item) => item.id !== note.id);
     selected = undefined;
     save();
@@ -516,6 +578,9 @@ $('duplicate').onclick = () => {
     created: now,
     updated: now,
     deletedAt: null,
+    tags: [...note.tags],
+    checklist: note.checklist.map((item) => ({ ...item })),
+    history: note.history.map((version) => ({ ...version })),
   };
   notes.push(copy);
   save();
@@ -525,7 +590,9 @@ $('duplicate').onclick = () => {
 };
 
 function noteText(note) {
-  return (note.title ? note.title + '\n\n' : '') + note.body;
+  const checklist = checklistText(note.checklist);
+  return (note.title ? note.title + '\n\n' : '') + note.body
+    + (checklist ? (note.body ? '\n\n' : '') + checklist : '');
 }
 
 async function copyText(text, message) {
@@ -578,11 +645,6 @@ function download(filename, content, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function slug(text) {
-  return text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'nota';
-}
-
 $('export').onclick = () => {
   const note = current();
   if (!note) return;
@@ -618,44 +680,220 @@ $('import-file').onchange = async (event) => {
     flashStatus('Backup inválido: arquivo JSON inválido');
     return;
   }
-  // Aceita { notes: [...] } ou um array direto de notas.
-  const incoming = Array.isArray(parsed) ? parsed : parsed?.notes;
-  if (!Array.isArray(incoming)) {
-    flashStatus('Backup inválido: sem lista de notas');
-    return;
-  }
-  const valid = [];
-  for (const item of incoming) {
-    if (!item || typeof item !== 'object') continue;
-    if (typeof item.id !== 'string' || !item.id) continue;
-    if (typeof item.title !== 'string' || typeof item.body !== 'string') continue;
-    if (typeof item.updated !== 'number') continue;
-    valid.push({
-      id: item.id,
-      title: item.title,
-      body: item.body,
-      pinned: item.pinned === true,
-      created: typeof item.created === 'number' ? item.created : item.updated,
-      updated: item.updated,
-      deletedAt: typeof item.deletedAt === 'number' ? item.deletedAt : null,
-    });
-  }
-  if (!valid.length) {
-    flashStatus('Backup inválido: nenhuma nota válida');
-    return;
-  }
-  const existing = new Set(notes.map((note) => note.id));
-  const fresh = valid.filter((note) => !existing.has(note.id));
-  if (!fresh.length) {
-    flashStatus('Backup já importado: nenhuma nota nova');
-    return;
-  }
+  const { fresh, error } = validateBackup(parsed, notes.map((note) => note.id));
+  if (error === 'sem-lista') { flashStatus('Backup inválido: sem lista de notas'); return; }
+  if (error === 'nenhuma-valida') { flashStatus('Backup inválido: nenhuma nota válida'); return; }
+  if (error === 'duplicado') { flashStatus('Backup já importado: nenhuma nota nova'); return; }
   notes.push(...fresh);
   save();
   renderList();
   renderTrash();
   flashStatus(fresh.length + (fresh.length === 1 ? ' nota importada' : ' notas importadas'));
 };
+
+// Etiquetas no editor.
+function renderTags(note) {
+  const box = $('tags');
+  box.replaceChildren();
+  for (const tag of note.tags) {
+    const chip = document.createElement('span');
+    chip.className = 'tag-chip editable';
+    chip.textContent = '#' + tag;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remover etiqueta ' + tag);
+    remove.onclick = () => {
+      note.tags = note.tags.filter((item) => item !== tag);
+      note.updated = Date.now();
+      save(); renderTags(note); renderListDebounced(); metadata(note);
+    };
+    chip.append(remove);
+    box.append(chip);
+  }
+}
+
+$('tag-input').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' && event.key !== ',') return;
+  event.preventDefault();
+  const note = current();
+  if (!note) return;
+  const added = normalizeTags($('tag-input').value)
+    .filter((tag) => !note.tags.includes(tag));
+  $('tag-input').value = '';
+  if (!added.length) return;
+  note.tags.push(...added);
+  note.updated = Date.now();
+  save(); renderTags(note); renderListDebounced(); metadata(note);
+});
+
+// Checklist no editor.
+function renderChecklist(note) {
+  const box = $('checklist');
+  box.replaceChildren();
+  for (const item of note.checklist) {
+    const row = document.createElement('div');
+    row.className = 'checklist-row' + (item.done ? ' done' : '');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = item.done;
+    checkbox.setAttribute('aria-label', 'Marcar item: ' + item.text);
+    checkbox.onchange = () => {
+      item.done = checkbox.checked;
+      note.updated = Date.now();
+      save(); renderChecklist(note); renderListDebounced(); metadata(note);
+    };
+    const label = document.createElement('span');
+    label.textContent = item.text;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'icon';
+    remove.textContent = '×';
+    remove.setAttribute('aria-label', 'Remover item: ' + item.text);
+    remove.onclick = () => {
+      note.checklist = note.checklist.filter((entry) => entry.id !== item.id);
+      note.updated = Date.now();
+      save(); renderChecklist(note); renderListDebounced(); metadata(note);
+    };
+    row.append(checkbox, label, remove);
+    box.append(row);
+  }
+  if (!note.checklist.length) {
+    const empty = document.createElement('p');
+    empty.className = 'checklist-empty';
+    empty.textContent = 'Nenhum item ainda.';
+    box.append(empty);
+  }
+}
+
+function addChecklistItem() {
+  const note = current();
+  const text = $('checklist-input').value.trim();
+  if (!note || !text) return;
+  const id = globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + Math.random();
+  note.checklist.push({ id, text, done: false });
+  note.updated = Date.now();
+  $('checklist-input').value = '';
+  save(); renderChecklist(note); renderListDebounced(); metadata(note);
+  $('checklist-input').focus();
+}
+$('checklist-add').onclick = addChecklistItem;
+$('checklist-input').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { event.preventDefault(); addChecklistItem(); }
+});
+
+// Ordenação e filtro de etiqueta.
+$('sort').onchange = () => {
+  sortMode = $('sort').value;
+  try { localStorage.setItem('caderno.sort', sortMode); } catch { /* ignora */ }
+  renderList();
+};
+$('clear-tag').onclick = () => { activeTag = ''; renderList(); };
+
+// Restaurar cópia automática local.
+$('restore-autobackup').onclick = () => {
+  let copy = null;
+  try { copy = JSON.parse(localStorage.getItem(autobackupKey)); } catch { /* inválida */ }
+  const incoming = copy && Array.isArray(copy.notes) ? copy.notes : null;
+  if (!incoming) { flashStatus('Cópia automática inválida'); return; }
+  const when = copy.savedAt ? longDate.format(copy.savedAt) : 'data desconhecida';
+  askDestructive(
+    'Restaurar cópia automática?',
+    'As notas atuais serão substituídas pela cópia automática de ' + when + ' (' + incoming.length + ' notas).',
+    () => {
+      const restored = migrateNotes(JSON.parse(JSON.stringify(incoming)));
+      notes = restored.notes;
+      selected = undefined;
+      save(); renderList(); renderTrash(); renderEditor();
+      flashStatus('Cópia automática restaurada');
+    },
+  );
+};
+
+// Swipe nos cards: direita fixa/desafixa, esquerda manda para a lixeira.
+function attachSwipe(element, note, suppressClick) {
+  let startX = 0;
+  let startY = 0;
+  let dx = 0;
+  let tracking = false;
+  element.addEventListener('pointerdown', (event) => {
+    if (event.target.closest('.tag-chip')) return;
+    startX = event.clientX; startY = event.clientY; dx = 0; tracking = true;
+  });
+  element.addEventListener('pointermove', (event) => {
+    if (!tracking) return;
+    dx = event.clientX - startX;
+    const dy = event.clientY - startY;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+      element.style.transform = 'translateX(' + Math.max(-96, Math.min(96, dx)) + 'px)';
+    }
+  });
+  const finish = () => {
+    if (!tracking) return;
+    tracking = false;
+    element.style.transform = '';
+    if (Math.abs(dx) < 72) return;
+    suppressClick();
+    if (dx > 0) {
+      note.pinned = !note.pinned;
+      save(); renderList();
+      flashStatus(note.pinned ? 'Nota fixada' : 'Nota desafixada');
+    } else {
+      note.deletedAt = Date.now();
+      if (selected === note.id) selected = undefined;
+      save(); renderList(); renderEditor();
+      showUndo(note.id);
+    }
+  };
+  element.addEventListener('pointerup', finish);
+  element.addEventListener('pointercancel', finish);
+}
+
+// Histórico de versões.
+$('versions').onclick = () => {
+  const note = current();
+  if (!note) return;
+  const list = $('history-list');
+  list.replaceChildren();
+  if (!note.history.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-list';
+    empty.textContent = 'Nenhuma versão anterior ainda. Edite a nota e volte para a lista para guardar uma versão.';
+    list.append(empty);
+  }
+  note.history.forEach((version, index) => {
+    const row = document.createElement('div');
+    row.className = 'history-row';
+    const info = document.createElement('div');
+    const when = document.createElement('strong');
+    when.textContent = longDate.format(version.updated);
+    const preview = document.createElement('span');
+    preview.textContent = (version.title || 'Sem título') + ' · '
+      + (version.body.trim().replace(/\s+/g, ' ') || 'Nota vazia');
+    info.append(when, preview);
+    const restore = document.createElement('button');
+    restore.type = 'button';
+    restore.className = 'link-btn';
+    restore.textContent = 'Restaurar';
+    restore.setAttribute('aria-label', 'Restaurar versão de ' + longDate.format(version.updated));
+    restore.onclick = () => {
+      // A versão atual entra no histórico antes de restaurar a antiga.
+      note.history.unshift({ title: note.title, body: note.body, updated: note.updated });
+      note.history = note.history.filter((_, i) => i !== index + 1).slice(0, 10);
+      note.title = version.title;
+      note.body = version.body;
+      note.updated = Date.now();
+      editSnapshot = { id: note.id, title: note.title, body: note.body };
+      save(); renderEditor(); renderList();
+      $('history').close();
+      flashStatus('Versão restaurada');
+    };
+    row.append(info, restore);
+    list.append(row);
+  });
+  $('history').showModal();
+};
+
 
 // PWA: cache offline dos arquivos locais.
 if ('serviceWorker' in navigator) {

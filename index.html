@@ -5,11 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Seu bloco de notas pessoal, com salvamento automático.">
     <title>Caderno — Bloco de notas</title>
-    <link rel="stylesheet" href="./styles.css?v=12">
-    <script src="./app.js?v=8" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=13">
+    <script src="./helpers.js?v=1" defer></script>
+    <script src="./app.js?v=9" defer></script>
 
     <link rel="manifest" href="./manifest.json">
     <link rel="icon" type="image/png" href="./logo.png">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
     <link rel="apple-touch-icon" href="./logo.png">
 
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfaef">
@@ -45,11 +47,26 @@
           <span>Suas notas ficam só neste navegador. Exporte um backup para não perdê-las.</span>
           <button id="backup-now" class="link-btn" type="button">Exportar backup</button>
         </div>
+        <div class="list-controls">
+          <label class="sort-label" for="sort">Ordenar
+            <select id="sort" aria-label="Ordenar notas">
+              <option value="recent">Recentes</option>
+              <option value="oldest">Mais antigas</option>
+              <option value="title">Título (A-Z)</option>
+              <option value="created">Data de criação</option>
+            </select>
+          </label>
+          <span id="active-tag" class="active-tag" hidden>
+            <span id="active-tag-name"></span>
+            <button id="clear-tag" type="button" aria-label="Limpar filtro de etiqueta">Limpar</button>
+          </span>
+        </div>
         <div id="list" class="list"></div>
         <div class="list-actions">
           <button id="trash-open" class="link-btn" type="button" aria-label="Abrir lixeira"><span data-icon="trash"></span><span id="trash-count">Lixeira</span></button>
           <button id="export-all" class="link-btn" type="button" title="Baixar backup de todas as notas em JSON" aria-label="Exportar backup de todas as notas em JSON"><span data-icon="download"></span>Backup (.json)</button>
           <button id="import-all" class="link-btn" type="button" title="Importar backup em JSON" aria-label="Importar backup em JSON"><span data-icon="upload"></span>Importar backup</button>
+          <button id="restore-autobackup" class="link-btn" type="button" hidden>Restaurar cópia automática</button>
           <input id="import-file" type="file" accept=".json,application/json" hidden>
         </div>
       </section>
@@ -78,12 +95,26 @@
           <button id="duplicate" class="tool" type="button" title="Duplicar nota" aria-label="Duplicar nota"><span data-icon="layers"></span>Duplicar</button>
           <button id="share" class="tool" type="button" title="Compartilhar nota" aria-label="Compartilhar nota"><span data-icon="share"></span>Compartilhar</button>
           <button id="copy" class="tool" type="button" title="Copiar texto da nota" aria-label="Copiar texto da nota"><span data-icon="copy"></span>Copiar texto</button>
+          <button id="versions" class="tool" type="button" title="Histórico de versões" aria-label="Histórico de versões"><span data-icon="restore"></span>Versões</button>
           <button id="export" class="tool" type="button" title="Exportar nota como arquivo de texto" aria-label="Exportar nota como arquivo de texto"><span data-icon="download"></span>Exportar .txt</button>
         </div>
 
         <div id="editor" class="editor">
           <input id="title" aria-label="Título da nota" placeholder="Título da nota">
           <textarea id="body" aria-label="Conteúdo da nota" placeholder="Comece a escrever…"></textarea>
+          <section class="editor-section" aria-label="Etiquetas da nota">
+            <h2>Etiquetas</h2>
+            <div id="tags" class="tags"></div>
+            <input id="tag-input" aria-label="Adicionar etiqueta" placeholder="Adicionar etiqueta e apertar Enter (ex.: #trabalho)" autocomplete="off">
+          </section>
+          <section class="editor-section" aria-label="Checklist da nota">
+            <h2>Checklist</h2>
+            <div id="checklist" class="checklist"></div>
+            <div class="checklist-add">
+              <input id="checklist-input" aria-label="Novo item da checklist" placeholder="Novo item…" autocomplete="off">
+              <button id="checklist-add" class="link-btn" type="button">Adicionar</button>
+            </div>
+          </section>
         </div>
 
         <div id="footer" class="footer"><span id="counts"></span><span id="created"></span></div>
@@ -96,6 +127,14 @@
       <span>Nota movida para a lixeira</span>
       <button id="undo-delete" type="button">Desfazer</button>
     </div>
+
+    <dialog id="history">
+      <h2>Versões anteriores</h2>
+      <div id="history-list" class="history-list"></div>
+      <form method="dialog">
+        <button value="cancel" autofocus>Fechar</button>
+      </form>
+    </dialog>
 
     <dialog id="confirm">
       <h2>Excluir nota?</h2>
