@@ -786,3 +786,237 @@ main.trash .panel, main.trash #new {
   color: inherit;
   font-weight: 600;
 }
+
+/* Polimento UX/UI — mesma identidade, hierarquia e toque melhores. */
+
+:root {
+  --shadow-soft: 0 1px 2px rgb(37 41 31 / .05), 0 8px 24px rgb(37 41 31 / .06);
+  --shadow-lift: 0 2px 4px rgb(37 41 31 / .06), 0 14px 32px rgb(37 41 31 / .10);
+}
+
+:root[data-theme="dark"] {
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / .35), 0 8px 24px rgb(0 0 0 / .28);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / .4), 0 14px 32px rgb(0 0 0 / .38);
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: color-mix(in srgb, var(--canvas) 86%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.mark {
+  border-radius: 11px;
+  box-shadow: var(--shadow-soft);
+}
+
+.notes-view, .panel {
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+}
+
+.side-head h1 {
+  font-size: 2.1rem;
+}
+
+.search-wrap {
+  position: relative;
+  margin-top: 16px;
+}
+
+.search-wrap > span {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search-wrap svg {
+  width: 18px;
+  height: 18px;
+}
+
+.side-head .search-wrap input[type="search"] {
+  margin-top: 0;
+  min-height: 50px;
+  padding: 12px 16px 12px 44px;
+  font-size: 1rem;
+  border-radius: 999px;
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+.side-head .search-wrap input[type="search"]:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
+  background: var(--paper);
+}
+
+.list {
+  gap: 10px;
+}
+
+.list h2 {
+  margin: 18px 4px 2px;
+  font-size: .74rem;
+  font-weight: 700;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+
+.note {
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper) 72%, var(--canvas));
+  box-shadow: var(--shadow-soft);
+  transition: transform .16s ease, background .16s ease, box-shadow .16s ease, border-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.note.pinned {
+  box-shadow: inset 3px 0 0 var(--accent), var(--shadow-soft);
+}
+
+.note strong {
+  font-family: Georgia, serif;
+  font-size: 1.06rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+
+.note span {
+  margin-top: 6px;
+  font-size: .88rem;
+  line-height: 1.45;
+}
+
+.note:active {
+  transform: scale(.99);
+}
+
+@media (hover: hover) {
+  .note:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-lift);
+    background: var(--note-hover);
+  }
+}
+
+.empty-list {
+  margin: 8px 0 0;
+  padding: 34px 20px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  text-align: center;
+  line-height: 1.55;
+}
+
+.primary {
+  min-height: 52px;
+  padding: 13px 20px;
+  border-radius: 999px;
+  font-size: .95rem;
+  font-weight: 650;
+  box-shadow: var(--shadow-lift);
+  transition: transform .16s ease, background .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.primary:active {
+  transform: scale(.97);
+}
+
+.link-btn, .tool {
+  border-radius: 999px;
+  transition: background .16s ease, transform .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.link-btn:active, .tool:active, .icon:active {
+  transform: scale(.96);
+}
+
+.icon {
+  border-radius: 12px;
+  transition: background .16s ease, transform .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.trash-row {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--paper) 72%, var(--canvas));
+  box-shadow: var(--shadow-soft);
+}
+
+#trash-list {
+  gap: 10px;
+}
+
+.editor input, .editor textarea {
+  caret-color: var(--accent);
+  outline: none;
+}
+
+.editor textarea {
+  line-height: 1.75;
+}
+
+.backup-reminder {
+  border-radius: 16px;
+  padding: 14px 16px;
+  line-height: 1.5;
+}
+
+.undo {
+  border-radius: 999px;
+  padding: 8px 8px 8px 18px;
+  box-shadow: var(--shadow-lift);
+}
+
+.undo button {
+  border-radius: 999px;
+}
+
+dialog {
+  border-radius: 20px;
+  box-shadow: var(--shadow-lift);
+}
+
+dialog button {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 10px 16px;
+}
+
+@media (max-width: 700px) {
+  .notes-view, .panel {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .side-head h1 {
+    font-size: 1.85rem;
+  }
+
+  .note {
+    min-height: 72px;
+    padding: 15px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .note, .primary, .link-btn, .tool, .icon,
+  .side-head .search-wrap input[type="search"] {
+    transition: none;
+  }
+}

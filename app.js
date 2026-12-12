@@ -174,7 +174,7 @@ function renderList() {
 
     for (const note of group) {
       const button = document.createElement('button');
-      button.className = 'note';
+      button.className = 'note' + (note.pinned ? ' pinned' : '');
       button.setAttribute('aria-current', note.id === selected);
       const title = document.createElement('strong');
       title.textContent = note.title.trim() || 'Sem título';
