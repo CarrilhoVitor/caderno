@@ -1130,3 +1130,22 @@ dialog button {
   display: block;
   white-space: normal;
 }
+
+/* Fundo quadro: verde suave com pontos, como na prévia aprovada. */
+
+:root {
+  --canvas: #e9f0dd;
+  --dots: rgb(84 110 62 / .28);
+}
+
+:root[data-theme="dark"] {
+  --canvas: #121711;
+  --dots: rgb(178 205 150 / .20);
+}
+
+body {
+  background-color: var(--canvas);
+  background-image: radial-gradient(circle, var(--dots) 1.3px, transparent 1.4px);
+  background-size: 22px 22px;
+  background-position: 0 0;
+}
